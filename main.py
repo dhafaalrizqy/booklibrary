@@ -35,7 +35,7 @@ def normalize_isbn(value):
 # ==================================================
 
 def get_menu_choice():
-    print("\nTekan angka menu [1-6]: ", end="", flush=True)
+    print("\nTekan angka menu [1-7]: ", end="", flush=True)
 
     try:
         import msvcrt
@@ -113,8 +113,8 @@ def preprocess_data(df):
     # Membuat kolom normalisasi ISBN_13
     df["ISBN_13_KEY"] = df["ISBN_13"].apply(normalize_isbn)
 
-    # Membuat kolom normalisasi Authors
-    df["AUTHORS_KEY"] = df["Authors"].apply(normalize_text)
+    # Membuat kolom normalisasi Title
+    df["TITLE_KEY"] = df["Title"].apply(normalize_text)
 
     # Membuat kolom Year
     df["Year"] = (
@@ -151,13 +151,13 @@ def prepare_sorted_data(df):
         key=lambda x: str(x["ISBN_13_KEY"])
     )
 
-    # Sorting berdasarkan Authors
-    books_by_author = sorted(
+    # Sorting berdasarkan Title
+    books_by_title = sorted(
         books,
-        key=lambda x: str(x["AUTHORS_KEY"])
+        key=lambda x: str(x["TITLE_KEY"])
     )
 
-    return books, books_by_isbn, books_by_author
+    return books, books_by_isbn, books_by_title
 
 
 # ==================================================
@@ -175,6 +175,7 @@ def binary_search_isbn(data, target_isbn):
     while left <= right:
         steps += 1
 
+        # Mencari posisi tengah
         mid = (left + right) // 2
         current = str(data[mid]["ISBN_13_KEY"])
 
@@ -182,61 +183,47 @@ def binary_search_isbn(data, target_isbn):
             return data[mid], steps
 
         elif current < target:
+            # Ruang pencarian dikurangi ke bagian kanan
             left = mid + 1
 
         else:
+            # Ruang pencarian dikurangi ke bagian kiri
             right = mid - 1
 
     return None, steps
 
 
 # ==================================================
-# BINARY SEARCH UNTUK AUTHORS
-# DECREASE AND CONQUER + AMBIL SEMUA DATA SAMA
+# BINARY SEARCH UNTUK TITLE
+# DECREASE AND CONQUER
 # ==================================================
 
-def binary_search_author(data, target_author):
+def binary_search_title(data, target_title):
     left = 0
     right = len(data) - 1
     steps = 0
 
-    target = normalize_text(target_author)
-
-    found_index = -1
+    target = normalize_text(target_title)
 
     while left <= right:
         steps += 1
 
+        # Mencari posisi tengah
         mid = (left + right) // 2
-        current = str(data[mid]["AUTHORS_KEY"])
+        current = str(data[mid]["TITLE_KEY"])
 
         if current == target:
-            found_index = mid
-            break
+            return data[mid], steps
 
         elif current < target:
+            # Ruang pencarian dikurangi ke bagian kanan
             left = mid + 1
 
         else:
+            # Ruang pencarian dikurangi ke bagian kiri
             right = mid - 1
 
-    if found_index == -1:
-        return [], steps
-
-    # Ambil semua buku dengan author yang sama di kiri dan kanan
-    results = []
-
-    i = found_index
-    while i >= 0 and data[i]["AUTHORS_KEY"] == target:
-        results.append(data[i])
-        i -= 1
-
-    i = found_index + 1
-    while i < len(data) and data[i]["AUTHORS_KEY"] == target:
-        results.append(data[i])
-        i += 1
-
-    return results, steps
+    return None, steps
 
 
 # ==================================================
@@ -268,29 +255,7 @@ def display_book_list(data, limit=10):
         print(f"{i}. {book.get('Title', 'unknown')}")
         print(f"   ISBN_13 : {book.get('ISBN_13', 'unknown')}")
         print(f"   Authors : {book.get('Authors', 'unknown')}")
-
-    print("=" * 60)
-
-
-# ==================================================
-# DISPLAY HASIL AUTHOR
-# ==================================================
-
-def display_author_results(results, limit=10):
-    if len(results) == 0:
-        print("\nTidak ada buku yang ditemukan.")
-        return
-
-    print(f"\nDitemukan {len(results)} buku dari penulis tersebut.")
-    print(f"Menampilkan maksimal {limit} hasil pertama:")
-    print("=" * 60)
-
-    for i, book in enumerate(results[:limit], start=1):
-        print(f"{i}. {book.get('Title', 'unknown')}")
-        print(f"   ISBN_13   : {book.get('ISBN_13', 'unknown')}")
-        print(f"   Authors   : {book.get('Authors', 'unknown')}")
-        print(f"   Publisher : {book.get('Publisher', 'unknown')}")
-        print(f"   Year      : {book.get('Year', 'unknown')}")
+        print()
 
     print("=" * 60)
 
@@ -336,40 +301,41 @@ def automatic_test_isbn(data):
 
 
 # ==================================================
-# PENGUJIAN OTOMATIS AUTHORS
+# PENGUJIAN OTOMATIS TITLE
 # ==================================================
 
-def automatic_test_author(data):
-    print("\n=== PENGUJIAN OTOMATIS BINARY SEARCH AUTHORS ===")
+def automatic_test_title(data):
+    print("\n=== PENGUJIAN OTOMATIS BINARY SEARCH TITLE ===")
 
     if len(data) == 0:
         print("Data kosong.")
         return
 
-    test_authors = [
-        data[0]["Authors"],
-        data[len(data) // 2]["Authors"],
-        data[-1]["Authors"]
+    test_titles = [
+        data[0]["Title"],
+        data[len(data) // 2]["Title"],
+        data[-1]["Title"]
     ]
 
-    for i, author in enumerate(test_authors, start=1):
+    for i, title in enumerate(test_titles, start=1):
         print(f"\nPengujian ke-{i}")
-        print(f"Penulis dicari: {author}")
+        print(f"Judul dicari: {title}")
 
         start_time = time.perf_counter()
 
-        results, steps = binary_search_author(
+        result, steps = binary_search_title(
             data=data,
-            target_author=author
+            target_title=title
         )
 
         end_time = time.perf_counter()
 
-        if results:
-            print("Status: Penulis ditemukan")
-            print(f"Jumlah buku ditemukan: {len(results)}")
+        if result:
+            print("Status: Buku ditemukan")
+            print("Title :", result.get("Title", "unknown"))
+            print("Authors :", result.get("Authors", "unknown"))
         else:
-            print("Status: Penulis tidak ditemukan")
+            print("Status: Buku tidak ditemukan")
 
         print(f"Jumlah langkah Binary Search: {steps}")
         print(f"Waktu eksekusi: {end_time - start_time:.8f} detik")
@@ -383,9 +349,9 @@ def show_menu():
     print("\n=== SISTEM PENCARIAN BUKU PERPUSTAKAAN DIGITAL ===")
     print("1. Tampilkan daftar buku")
     print("2. Cari buku berdasarkan ISBN_13")
-    print("3. Cari buku berdasarkan penulis lengkap")
+    print("3. Cari buku berdasarkan judul lengkap")
     print("4. Pengujian otomatis Binary Search ISBN_13")
-    print("5. Pengujian otomatis Binary Search Authors")
+    print("5. Pengujian otomatis Binary Search Title")
     print("6. Informasi algoritma")
     print("7. Keluar")
 
@@ -400,16 +366,27 @@ def show_algorithm_info():
     print("Binary Search termasuk strategi Decrease and Conquer.")
     print()
     print("Implementasi dalam sistem:")
+    print()
     print("1. ISBN_13")
     print("   - Data diurutkan berdasarkan ISBN_13.")
     print("   - Cocok karena ISBN biasanya unik.")
     print("   - Hasil pencarian biasanya satu buku.")
     print()
-    print("2. Authors")
-    print("   - Data diurutkan berdasarkan Authors.")
-    print("   - Pencarian harus menggunakan nama penulis lengkap.")
-    print("   - Setelah satu posisi ditemukan, sistem mengecek kiri dan kanan")
-    print("     untuk mengambil semua buku dari penulis yang sama.")
+    print("2. Title")
+    print("   - Data diurutkan berdasarkan Title atau judul buku.")
+    print("   - Pencarian harus menggunakan judul lengkap.")
+    print("   - Cocok untuk sistem perpustakaan digital karena pengguna")
+    print("     sering mencari buku berdasarkan judul.")
+    print()
+    print("Prinsip Decrease and Conquer:")
+    print("   - Algoritma mengambil elemen tengah.")
+    print("   - Jika data belum ditemukan, setengah ruang pencarian dibuang.")
+    print("   - Proses berulang sampai data ditemukan atau ruang pencarian habis.")
+    print()
+    print("Potongan kode utama:")
+    print("   mid = (left + right) // 2")
+    print("   left = mid + 1")
+    print("   right = mid - 1")
     print()
     print("Kompleksitas Binary Search: O(log n)")
     print("Syarat utama: data harus sudah terurut berdasarkan kolom yang dicari.")
@@ -422,14 +399,14 @@ def show_algorithm_info():
 def main():
     print("==============================================")
     print("IMPLEMENTASI DECREASE AND CONQUER")
-    print("PENCARIAN ISBN_13 DAN AUTHORS")
-    print("SISTEM PERPUSTAKAAN DIGITAL")
+    print("PENCARIAN BUKU PADA SISTEM PERPUSTAKAAN DIGITAL")
+    print("MENGGUNAKAN BINARY SEARCH")
     print("==============================================")
 
     df = load_dataset()
     df = preprocess_data(df)
 
-    books, books_by_isbn, books_by_author = prepare_sorted_data(df)
+    books, books_by_isbn, books_by_title = prepare_sorted_data(df)
 
     print("\nProgram siap digunakan.")
 
@@ -469,22 +446,27 @@ def main():
             input("\nTekan Enter untuk kembali ke menu...")
 
         elif choice == "3":
-            print("\n=== CARI BUKU BERDASARKAN PENULIS LENGKAP ===")
-            print("Pencarian penulis harus exact match.")
-            print("Contoh: ketik nama penulis sama seperti yang ada di daftar buku.")
+            print("\n=== CARI BUKU BERDASARKAN JUDUL LENGKAP ===")
+            print("Pencarian judul harus exact match.")
+            print("Contoh: ketik judul buku sama seperti yang ada di daftar buku.")
 
-            target_author = input("Masukkan nama penulis lengkap: ")
+            target_title = input("Masukkan judul buku lengkap: ")
 
             start_time = time.perf_counter()
 
-            results, steps = binary_search_author(
-                data=books_by_author,
-                target_author=target_author
+            result, steps = binary_search_title(
+                data=books_by_title,
+                target_title=target_title
             )
 
             end_time = time.perf_counter()
 
-            display_author_results(results, limit=10)
+            if result:
+                print("\nStatus: Buku ditemukan.")
+                display_book(result)
+            else:
+                print("\nStatus: Buku tidak ditemukan.")
+                print("Pastikan judul diketik sama seperti dataset.")
 
             print(f"Jumlah langkah Binary Search: {steps}")
             print(f"Waktu eksekusi: {end_time - start_time:.8f} detik")
@@ -496,7 +478,7 @@ def main():
             input("\nTekan Enter untuk kembali ke menu...")
 
         elif choice == "5":
-            automatic_test_author(books_by_author)
+            automatic_test_title(books_by_title)
             input("\nTekan Enter untuk kembali ke menu...")
 
         elif choice == "6":
